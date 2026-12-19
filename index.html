@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<!--
+=====================  PASOS PARA QUE FUNCIONE (10 minutos, una sola vez)  =====================
+1) Crea una cuenta gratis en https://supabase.com y un proyecto nuevo.
+2) En Supabase: SQL Editor > New query > pega TODO el bloque SQL de abajo > Run.
+3) En Supabase: Project Settings > API > copia "Project URL" y "anon public key"
+   y pégalos en las 2 líneas de CONFIGURACIÓN que están justo debajo (en el <head>).
+4) Sube este archivo a GitHub con el nombre index.html y activa Settings > Pages.
+
+BLOQUE SQL (pegar completo en el paso 2):
+
+create table public.fotos (
+  id uuid primary key default gen_random_uuid(),
+  nombre text not null check (char_length(nombre) between 1 and 40),
+  path text not null,
+  tipo text,
+  creada timestamptz not null default now()
+);
+alter table public.fotos enable row level security;
+create policy "ver fotos" on public.fotos for select to anon using (true);
+create policy "subir fotos" on public.fotos for insert to anon with check (true);
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('fotos', 'fotos', true, 10485760, array['image/jpeg','image/png','image/webp','image/gif']);
+create policy "subir archivos" on storage.objects for insert to anon with check (bucket_id = 'fotos');
+==================================================================================================
+-->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<script>
+// ====================  CONFIGURACIÓN: pega aquí tus 2 datos de Supabase  ====================
+var SUPABASE_URL = "PEGA_AQUI_TU_PROJECT_URL";      // ejemplo: https://abcdxyz.supabase.co
+var SUPABASE_KEY = "PEGA_AQUI_TU_ANON_PUBLIC_KEY";  // empieza con eyJ...
+var BUCKET = "fotos", TABLE = "fotos";
+// ==============================================================================================
+</script>
+
+<title>Pollifiesta</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🎄%3C/text%3E%3C/svg%3E">
+<style>
+:root{--bg:#fff8ee;--card:#fff;--ink:#2b1a14;--muted:#7a5d52;--red:#c8102e;--green:#146b3a;--gold:#e0a82e;--line:#ecd9c3;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#10261a;--card:#173a27;--ink:#fdf3e3;--muted:#c9b9a2;--red:#e23b50;--green:#4cb87a;--gold:#f0c24d;--line:#2a5a3f;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;min-height:100vh}
+header{position:relative;text-align:center;padding:34px 16px 26px;color:#fff;overflow:hidden;background:repeating-linear-gradient(135deg,#c8102e 0 22px,#a50d26 22px 44px);border-bottom:8px solid var(--gold)}
+header::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 120%,rgba(20,107,58,.55),transparent 60%);pointer-events:none}
+header>*{position:relative;z-index:1}
+h1{margin:0;font-family:Georgia,"Times New Roman",serif;font-size:clamp(2.4rem,9vw,4.4rem);letter-spacing:.04em;text-shadow:0 3px 0 rgba(0,0,0,.25)}
+.sub{margin:6px 0 0;font-size:1.05rem}
+.lights{display:flex;justify-content:center;gap:14px;margin-bottom:10px;flex-wrap:wrap}
+.lights i{width:14px;height:14px;border-radius:50%;display:block;animation:tw 1.6s infinite alternate}
+.lights i:nth-child(4n+1){background:#ffd54a;box-shadow:0 0 12px #ffd54a}
+.lights i:nth-child(4n+2){background:#4cd37d;box-shadow:0 0 12px #4cd37d;animation-delay:.3s}
+.lights i:nth-child(4n+3){background:#fff;box-shadow:0 0 12px #fff;animation-delay:.6s}
+.lights i:nth-child(4n){background:#ff6b81;box-shadow:0 0 12px #ff6b81;animation-delay:.9s}
+@keyframes tw{from{opacity:.45}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.lights i{animation:none}}
+main{max-width:1000px;margin:0 auto;padding:20px 14px 60px}
+.bar{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:18px}
+.count{color:var(--muted);font-weight:600}
+.who-in{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+input[type=text]{font:inherit;padding:11px 14px;border-radius:999px;border:2px solid var(--gold);background:var(--card);color:var(--ink);min-width:200px}
+.btn{border:0;cursor:pointer;font:inherit;font-weight:700;border-radius:999px;padding:12px 22px;color:#fff;background:var(--red);box-shadow:0 3px 0 rgba(0,0,0,.25)}
+.btn:hover{filter:brightness(1.08)}.btn:disabled{opacity:.6;cursor:wait}
+.msg{background:var(--card);border:2px dashed var(--gold);border-radius:14px;padding:14px 16px;margin-bottom:16px;color:var(--muted)}
+.msg code{background:var(--line);padding:1px 6px;border-radius:6px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px}
+.card{background:var(--card);border:2px solid var(--line);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 4px 12px rgba(0,0,0,.08)}
+.card:nth-child(3n+1){border-top:6px solid var(--red)}.card:nth-child(3n+2){border-top:6px solid var(--green)}.card:nth-child(3n){border-top:6px solid var(--gold)}
+.card img{width:100%;aspect-ratio:1/1;object-fit:cover;display:block;cursor:zoom-in;background:var(--line)}
+.meta{padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.who{font-weight:700;font-size:.95rem;word-break:break-word}
+.who small{display:block;font-weight:400;color:var(--muted)}
+.mini{border:2px solid var(--green);background:transparent;color:var(--green);font:inherit;font-weight:700;border-radius:10px;padding:7px 8px;cursor:pointer}
+.mini:hover{background:var(--green);color:#fff}
+.empty{text-align:center;color:var(--muted);padding:40px 10px;font-size:1.1rem}
+#lb{position:fixed;inset:0;background:rgba(0,0,0,.88);display:none;align-items:center;justify-content:center;z-index:50;padding:16px;cursor:zoom-out}
+#lb.on{display:flex}#lb img{max-width:100%;max-height:100%;border-radius:10px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:600;z-index:60;display:none}
+</style>
+</head>
+<body>
+<header>
+  <div class="lights" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <h1>🎄 Pollifiesta 🎅</h1>
+  <p class="sub">¡Sube tus fotos y revive la fiesta! ⭐</p>
+</header>
+<main>
+  <div class="bar">
+    <span class="count" id="count">Cargando fotos…</span>
+    <div class="who-in">
+      <input type="text" id="name" maxlength="40" placeholder="Tu nombre" autocomplete="name">
+      <input type="file" id="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden>
+      <button class="btn" id="up">📸 Subir fotos</button>
+    </div>
+  </div>
+  <div class="grid" id="grid"></div>
+  <div class="empty" id="empty" hidden>Aún no hay fotos. ¡Sé el primero en subir una! 🎁</div>
+</main>
+<div id="lb"><img alt="Foto ampliada"></div>
+<div class="toast" id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  var grid=$("grid"),upBtn=$("up"),fileIn=$("file"),nameIn=$("name");
+  var sb=null,cards={};
+  var configured=/^https:\/\/.+\.supabase\.co/.test(SUPABASE_URL)&&SUPABASE_KEY.indexOf("PEGA_")!==0;
+
+  try{nameIn.value=localStorage.getItem("pollifiesta_nombre")||""}catch(e){}
+  nameIn.addEventListener("change",function(){try{localStorage.setItem("pollifiesta_nombre",nameIn.value.trim())}catch(e){}});
+
+  function toast(t){var e=$("toast");e.textContent=t;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(function(){e.style.display="none"},3000)}
+  function fmt(s){try{return new Date(s).toLocaleString("es",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}catch(e){return ""}}
+  function urlOf(path){return sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl}
+  var EXT={"image/jpeg":"jpg","image/png":"png","image/gif":"gif","image/webp":"webp"};
+
+  function buildCard(r){
+    var c=document.createElement("div");c.className="card";
+    var img=document.createElement("img");img.loading="lazy";img.alt="Foto de la fiesta";img.src=urlOf(r.path);
+    img.addEventListener("click",function(){var lb=$("lb");lb.firstChild.src=img.src;lb.classList.add("on")});
+    var meta=document.createElement("div");meta.className="meta";
+    var who=document.createElement("div");who.className="who";
+    who.appendChild(document.createTextNode("Subida por "));
+    var nm=document.createElement("span");nm.textContent=r.nombre;who.appendChild(nm);
+    var dt=document.createElement("small");dt.textContent=fmt(r.creada);who.appendChild(dt);
+    var dl=document.createElement("button");dl.className="mini";dl.textContent="⬇ Descargar";
+    dl.addEventListener("click",function(){download(r)});
+    meta.appendChild(who);meta.appendChild(dl);
+    c.appendChild(img);c.appendChild(meta);
+    return c;
+  }
+
+  async function load(){
+    var res=await sb.from(TABLE).select("id,nombre,path,tipo,creada").order("creada",{ascending:false}).limit(500);
+    if(res.error){$("count").textContent="No se pudieron cargar las fotos";console.error(res.error);return}
+    var seen={};
+    res.data.forEach(function(r){seen[r.id]=1;if(!cards[r.id])cards[r.id]=buildCard(r)});
+    Object.keys(cards).forEach(function(k){if(!seen[k]){cards[k].remove();delete cards[k]}});
+    res.data.forEach(function(r,i){var c=cards[r.id];if(grid.children[i]!==c)grid.insertBefore(c,grid.children[i]||null)});
+    var n=res.data.length;
+    $("count").textContent=n===1?"1 foto":n+" fotos";
+    $("empty").hidden=n!==0;
+  }
+
+  async function download(r){
+    var ext=(EXT[r.tipo]||"jpg"),name="pollifiesta-"+r.id.slice(0,6)+"."+ext;
+    try{
+      var resp=await fetch(urlOf(r.path));if(!resp.ok)throw 0;
+      var blob=await resp.blob(),u=URL.createObjectURL(blob),a=document.createElement("a");
+      a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();
+      setTimeout(function(){URL.revokeObjectURL(u)},4000);
+    }catch(e){window.open(urlOf(r.path),"_blank","noopener")}
+  }
+
+  // Reduce fotos grandes del celular para ahorrar espacio (máx. 2400 px)
+  function shrink(file){
+    return new Promise(function(resolve){
+      if(file.type==="image/gif"){resolve(file);return}
+      var img=new Image(),u=URL.createObjectURL(file);
+      img.onload=function(){
+        URL.revokeObjectURL(u);
+        var M=2400,w=img.naturalWidth,h=img.naturalHeight,s=Math.min(1,M/Math.max(w,h));
+        if(s===1&&file.size<2500000){resolve(file);return}
+        var cv=document.createElement("canvas");cv.width=Math.round(w*s);cv.height=Math.round(h*s);
+        cv.getContext("2d").drawImage(img,0,0,cv.width,cv.height);
+        cv.toBlob(function(b){resolve(b&&b.size<file.size?b:file)},"image/jpeg",0.86);
+      };
+      img.onerror=function(){URL.revokeObjectURL(u);resolve(file)};
+      img.src=u;
+    });
+  }
+
+  async function upload(files){
+    var nombre=nameIn.value.trim();
+    if(!nombre){toast("Escribe tu nombre primero 🎅");nameIn.focus();fileIn.value="";return}
+    try{localStorage.setItem("pollifiesta_nombre",nombre)}catch(e){}
+    upBtn.disabled=true;var ok=0;
+    for(var i=0;i<files.length;i++){
+      var f=files[i];
+      if(!/^image\/(jpeg|png|gif|webp)$/.test(f.type)){toast("Formato no admitido: "+f.name);continue}
+      upBtn.textContent="Subiendo "+(i+1)+" de "+files.length+"…";
+      try{
+        var blob=await shrink(f),type=blob.type||f.type;
+        var path=(crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2))+"."+(EXT[type]||"jpg");
+        var up=await sb.storage.from(BUCKET).upload(path,blob,{contentType:type,cacheControl:"31536000"});
+        if(up.error)throw up.error;
+        var ins=await sb.from(TABLE).insert({nombre:nombre,path:path,tipo:type});
+        if(ins.error){await sb.storage.from(BUCKET).remove([path]);throw ins.error}
+        ok++;
+      }catch(e){console.error(e);toast("Error al subir "+f.name)}
+    }
+    upBtn.disabled=false;upBtn.textContent="📸 Subir fotos";fileIn.value="";
+    if(ok){toast(ok===1?"¡Foto subida! 🎄":"¡"+ok+" fotos subidas! 🎄");load()}
+  }
+
+  $("lb").addEventListener("click",function(){this.classList.remove("on")});
+  upBtn.addEventListener("click",function(){fileIn.click()});
+  fileIn.addEventListener("change",function(){upload(Array.prototype.slice.call(fileIn.files))});
+
+  if(!configured||!window.supabase){
+    $("count").textContent="";upBtn.disabled=true;return;
+  }
+  sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+  load();
+  setInterval(function(){if(!document.hidden)load()},20000); // refresca solo para ver fotos nuevas
+})();
+</script>
+</body>
+</html>
